@@ -5,7 +5,7 @@ Die Website wird als statisches HTML und CSS ausgeliefert. GitHub Actions setzt 
 ## Lokal ansehen
 
 ```bash
-git switch codex/modern-html-css-website
+git switch dev
 python3 -m venv .venv
 .venv/bin/python -m pip install -r .github/scripts/requirements.txt
 .venv/bin/python .github/scripts/build_site.py --output .site-build
@@ -16,10 +16,10 @@ Aufruf: [http://127.0.0.1:8084/](http://127.0.0.1:8084/). Für einen erneuten Bu
 
 ## Texte direkt über GitHub ändern
 
-1. In GitHub den Branch `codex/modern-html-css-website` auswählen und die passende Markdown-Datei öffnen.
+1. In GitHub den Branch `dev` auswählen und die passende Markdown-Datei öffnen.
 2. Auf das Stiftsymbol klicken. Eine Leerzeile trennt Absätze, `##` beginnt eine Überschrift und `###` eine Unterüberschrift.
-3. In einem neuen Arbeitsbranch speichern und den Pull Request gegen `codex/modern-html-css-website` öffnen. GitHub prüft die erzeugte Website.
-4. Nach erfolgreicher Prüfung in den Entwurfsbranch mergen. Dadurch aktualisiert GitHub die [Dev-Vorschau](https://dev.schlosszwerge.com/).
+3. In einem neuen Arbeitsbranch speichern und den Pull Request gegen `dev` öffnen. GitHub prüft die erzeugte Website.
+4. Nach erfolgreicher Prüfung in `dev` mergen. GitHub aktualisiert die [Dev-Vorschau](https://dev.schlosszwerge.com/).
 
 ```markdown
 ## Unsere neue Überschrift
@@ -87,7 +87,8 @@ Aus Sicht des Betriebs bleibt die Architektur statisch: GitHub ist die Quelle, A
 
 - Pull Requests: `.github/workflows/validate.yml` baut und prüft die Website. Für `main` verlangt GitHub den erfolgreichen Check `validate` und eine unabhängige Freigabe, auch bei Admins.
 - Push auf `main`: `.github/workflows/deploy.yml` prüft erneut und überträgt anschließend per SFTP in den Domain-Ordner `schlosszwerge.com`.
-- Der Entwurfsbranch aktualisiert ausschließlich die Entscheidungsvorschau auf `dev.schlosszwerge.com`. Ein späterer Merge nach `main` ist eine produktive Veröffentlichung und gehört nicht zur Entwurfsprüfung.
+- Jeder Push auf `dev` baut und veröffentlicht die Vorschau. GitHub markiert das Deployment nach dem HTTPS-Test im Environment `dev` als erfolgreich.
+- Für eine Veröffentlichung einen Pull Request von `dev` nach `main` öffnen und **Enable auto-merge** mit der Methode **Create a merge commit** aktivieren. Nach Prüfung des veröffentlichten Stands auf Dev erteilt eine zweite berechtigte Person im PR **Approve**. GitHub mergt automatisch, sobald Review, CI und Dev-Deployment für den aktuellen Stand vorliegen. Der Merge startet das Produktionsdeployment. Den Branch `dev` behalten.
 - Die bestehenden `HETZNER_*`-Secrets bleiben unverändert. Zugangsdaten gehören nicht in HTML oder Git.
 
 Vor einer späteren Veröffentlichung sind die bestehenden Terminangaben fachlich zu prüfen: In der übernommenen Tabelle für 2026 passen einzelne Wochentage und Jahreswechselangaben nicht zusammen. Diese Daten wurden beim Designwechsel nicht neu festgelegt. Impressum und Website-Datenschutzhinweise wurden am 20.11.2026 anhand amtlicher Quellen, des aktuellen Vereinsregisterauszugs und des technischen Entwurfs überarbeitet. Die noch offenen fachlichen Prüfungen (insbesondere unabhängige DSB-Rolle, tatsächliche Log-/Löschkonfiguration und gegebenenfalls erteilte Steuer-Identifikationsnummern) stehen im [Prüfprotokoll in Outline](https://docs.lenmail.de/doc/website-impressum-und-datenschutz-prufung-und-entwurfsstand-20112026-IeGwmolqAt). Der Entwurf ist dadurch nicht automatisch produktiv oder abschließend rechtlich freigegeben.
@@ -98,7 +99,7 @@ Der Entwurf wird unter **https://dev.schlosszwerge.com/** zur Abstimmung bereitg
 
 Die Vorschau verwendet ein eigenes Webroot `schlosszwerge-vorschau`, getrennt vom Domain-Ordner `schlosszwerge.com`. Die neue Subdomain wird in konsoleH verwaltet und verwendet ein eigenes Let's-Encrypt-Zertifikat.
 
-Der Workflow `.github/workflows/preview.yml` aktualisiert ausschließlich dieses Vorschauverzeichnis bei einem Push auf `codex/modern-html-css-website`. Anschließend prüft er HTTPS, die Seiten und den Indexierungsschutz. Der Produktionsworkflow wird dafür nicht gestartet; ein Merge nach `main` bleibt ein gesonderter Schritt.
+Der Workflow `.github/workflows/preview.yml` aktualisiert ausschließlich dieses Vorschauverzeichnis bei einem Push auf `dev`. Anschließend prüft er HTTPS, die Seiten und den Indexierungsschutz. Der Produktionsworkflow wird dafür nicht gestartet; ein Merge nach `main` bleibt ein gesonderter Schritt.
 
 Das Vorschaupaket wird mit `.github/scripts/build_preview.py` erstellt. Dabei werden nur HTML-Seiten und tatsächlich referenzierte Assets übernommen. Git-Metadaten, interne Dokumentation und Zugangsdaten gehören nicht ins Paket. Die Originaldateien behalten ihre produktiven Einstellungen.
 
