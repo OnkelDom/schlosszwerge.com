@@ -14,12 +14,11 @@ python3 -m venv .venv
 
 Aufruf: [http://127.0.0.1:8084/](http://127.0.0.1:8084/). Für einen erneuten Build einen neuen Ausgabeordner wählen oder den bisherigen generierten Ordner vorher verschieben. Texte lassen sich auch lokal bearbeiten, etwa mit `vim inhalte/vereinsgeschichte.md`.
 
-## Texte direkt über GitHub ändern
+## Website direkt in GitHub ändern und veröffentlichen
 
-1. In GitHub den Branch `dev` auswählen und die passende Markdown-Datei öffnen.
-2. Auf das Stiftsymbol klicken. Eine Leerzeile trennt Absätze, `##` beginnt eine Überschrift und `###` eine Unterüberschrift.
-3. In einem neuen Arbeitsbranch speichern und den Pull Request gegen `dev` öffnen. GitHub prüft die erzeugte Website.
-4. Nach erfolgreicher Prüfung in `dev` mergen. GitHub aktualisiert die [Dev-Vorschau](https://dev.schlosszwerge.com/).
+1. **Ändern und speichern.** Auf [`dev`](https://github.com/OnkelDom/schlosszwerge.com/tree/dev) die passende Datei öffnen, auf den Stift klicken und den Text bearbeiten. Bei **Commit changes…** einen kurzen Titel eingeben, **Commit directly to the dev branch** auswählen und speichern.
+2. **Vorschau ansehen.** GitHub aktualisiert die [Dev-Vorschau](https://dev.schlosszwerge.com/) automatisch. Dort die geänderte Seite öffnen und prüfen.
+3. **Veröffentlichen.** Einen [Pull Request von `dev` nach `main` öffnen](https://github.com/OnkelDom/schlosszwerge.com/compare/main...dev?expand=1) und auf **Create pull request** klicken. Sobald Prüfung und Dev-Deployment erfolgreich sind, mergt GitHub den Pull Request und veröffentlicht den gesamten Stand von `dev` automatisch.
 
 ```markdown
 ## Unsere neue Überschrift
@@ -29,7 +28,7 @@ Hier steht der Text für die Website.
 [Mehr zur Anmeldung](/anmeldung/)
 ```
 
-Zusätze wie `{#verein-heute}` an bestehenden Überschriften erhalten alte Direktlinks. Bilder nach `assets/images/` hochladen und mit `![Der Gruppenraum](/assets/images/gruppenraum.jpg)` einbinden. Historische Fotos und Fotos von Personen vorab freigeben lassen.
+Eine Leerzeile trennt Absätze, `##` beginnt eine Überschrift und `###` eine Unterüberschrift. Zusätze wie `{#verein-heute}` an bestehenden Überschriften erhalten alte Direktlinks. Bilder nach `assets/images/` hochladen und mit `![Der Gruppenraum](/assets/images/gruppenraum.jpg)` einbinden. Historische Fotos und Fotos von Personen vorab freigeben lassen.
 
 ## Welche Datei gehört zu welcher Seite?
 
@@ -88,7 +87,7 @@ Aus Sicht des Betriebs bleibt die Architektur statisch: GitHub ist die Quelle, A
 - Pull Requests: `.github/workflows/validate.yml` baut und prüft die Website. Für `main` verlangt GitHub einen Pull Request, den erfolgreichen Check `validate` und ein erfolgreiches Dev-Deployment für den aktuellen Stand. Die Regeln gelten auch für Admins.
 - Push auf `main`: `.github/workflows/deploy.yml` prüft erneut und überträgt anschließend per SFTP in den Domain-Ordner `schlosszwerge.com`.
 - Jeder Push auf `dev` baut und veröffentlicht die Vorschau. GitHub markiert das Deployment nach dem HTTPS-Test im Environment `dev` als erfolgreich.
-- Für eine Veröffentlichung einen Pull Request von `dev` nach `main` öffnen. Den aktuellen Stand nach erfolgreichem Deployment auf Dev ansehen und prüfen. Anschließend kann die Person, die den PR erstellt hat, mit **Merge pull request** die Veröffentlichung freigeben. GitHub startet danach das Produktionsdeployment automatisch. Den Branch `dev` behalten.
+- Ein veröffentlichungsbereiter Pull Request von `dev` nach `main` ist der Auftrag zur Veröffentlichung. `.github/workflows/publish.yml` wartet auf die Freigabe durch die Prüfvorgaben von GitHub, mergt den geprüften Commit und startet den Produktionsworkflow. Anschließend gleicht der Workflow den Branch `dev` mit dem Merge-Commit ab. Ein als Entwurf geöffneter Pull Request wird erst nach **Ready for review** automatisch veröffentlicht.
 - Die bestehenden `HETZNER_*`-Secrets bleiben unverändert. Zugangsdaten gehören nicht in HTML oder Git.
 
 Vor einer späteren Veröffentlichung sind die bestehenden Terminangaben fachlich zu prüfen: In der übernommenen Tabelle für 2026 passen einzelne Wochentage und Jahreswechselangaben nicht zusammen. Diese Daten wurden beim Designwechsel nicht neu festgelegt. Impressum und Website-Datenschutzhinweise wurden am 20.11.2026 anhand amtlicher Quellen, des aktuellen Vereinsregisterauszugs und des technischen Entwurfs überarbeitet. Die noch offenen fachlichen Prüfungen (insbesondere unabhängige DSB-Rolle, tatsächliche Log-/Löschkonfiguration und gegebenenfalls erteilte Steuer-Identifikationsnummern) stehen im [Prüfprotokoll in Outline](https://docs.lenmail.de/doc/website-impressum-und-datenschutz-prufung-und-entwurfsstand-20112026-IeGwmolqAt). Der Entwurf ist dadurch nicht automatisch produktiv oder abschließend rechtlich freigegeben.
@@ -99,7 +98,7 @@ Der Entwurf wird unter **https://dev.schlosszwerge.com/** zur Abstimmung bereitg
 
 Die Vorschau verwendet ein eigenes Webroot `schlosszwerge-vorschau`, getrennt vom Domain-Ordner `schlosszwerge.com`. Die neue Subdomain wird in konsoleH verwaltet und verwendet ein eigenes Let's-Encrypt-Zertifikat.
 
-Der Workflow `.github/workflows/preview.yml` aktualisiert ausschließlich dieses Vorschauverzeichnis bei einem Push auf `dev`. Anschließend prüft er HTTPS, die Seiten und den Indexierungsschutz. Der Produktionsworkflow wird dafür nicht gestartet; ein Merge nach `main` bleibt ein gesonderter Schritt.
+Der Workflow `.github/workflows/preview.yml` aktualisiert das Vorschauverzeichnis bei einem Push auf `dev`. Anschließend prüft er HTTPS, die Seiten und den Indexierungsschutz. Die Veröffentlichung beginnt mit einem Pull Request von `dev` nach `main`.
 
 Das Vorschaupaket wird mit `.github/scripts/build_preview.py` erstellt. Dabei werden nur HTML-Seiten und tatsächlich referenzierte Assets übernommen. Git-Metadaten, interne Dokumentation und Zugangsdaten gehören nicht ins Paket. Die Originaldateien behalten ihre produktiven Einstellungen.
 
