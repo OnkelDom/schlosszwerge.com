@@ -1,0 +1,81 @@
+name: Publish website from dev
+
+on:
+  workflow_run:
+    workflows: [Validate website, Deploy decision preview]
+    types: [completed]
+
+concurrency:
+  group: publish-website
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'dev' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: read
+    outputs:
+      sha: ${{ steps.merge.outputs.sha }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Merge the release when GitHub's required checks pass
+        id: merge
+        run: |
+          set -euo pipefail
+          for delay in 2 4 8; do
+            release="$(gh pr list --base main --head dev --state open \
+              --json number,headRefOid,isCrossRepository,isDraft,mergeStateStatus \
+              --jq '.[] | select(.isCrossRepository == false and .isDraft == false)')"
+            if [ -z "$release" ]; then
+              echo 'No open release pull request from dev to main.'
+              exit 0
+            fi
+            if jq -e '.mergeStateStatus == "CLEAN"' <<< "$release" > /dev/null; then
+              break
+            fi
+            sleep "$delay"
+          done
+          if ! jq -e '.mergeStateStatus == "CLEAN"' <<< "$release" > /dev/null; then
+            echo 'GitHub is still blocking the merge. The next successful check will retry.'
+            exit 0
+          fi
+          number="$(jq -er '.number' <<< "$release")"
+          head_sha="$(jq -er '.headRefOid' <<< "$release")"
+          merged_sha="$(gh api --method PUT "repos/$GH_REPO/pulls/$number/merge" \
+            -f sha="$head_sha" -f merge_method=merge \
+            --jq 'select(.merged) | .sha')"
+          test -n "$merged_sha"
+          echo "sha=$merged_sha" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: merge
+    if: needs.merge.outputs.sha != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_SHA: ${{ needs.merge.outputs.sha }}
+    steps:
+      - name: Start production deployment for the merge commit
+        run: gh workflow run deploy.yml --ref main -f release_sha="$RELEASE_SHA"
+
+      - name: Bring dev up to date for the next release
+        run: |
+          set -euo pipefail
+          # Keep any new edits made while the release was merging.
+          if ! gh api --method PATCH "repos/$GH_REPO/git/refs/heads/dev" \
+              -f sha="$RELEASE_SHA" -F force=false --silent; then
+            gh api --method POST "repos/$GH_REPO/merges" \
+              -f base=dev -f head="$RELEASE_SHA" --silent
+          fi
+          gh workflow run preview.yml --ref dev

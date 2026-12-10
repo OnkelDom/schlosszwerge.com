@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: Merge commit on main to deploy
+        required: true
+        type: string
 
 concurrency:
   group: deploy-production
@@ -11,7 +17,9 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || inputs.release_sha == github.sha)
     runs-on: ubuntu-24.04
 
     steps:
@@ -26,6 +34,7 @@ jobs:
           python -m pip install -r .github/scripts/requirements.txt
           python .github/scripts/build_site.py --output "$RUNNER_TEMP/site"
           python .github/scripts/check_site.py --root "$RUNNER_TEMP/site"
+          node --check assets/js/site.js
 
       - name: Install deployment tools
         run: sudo apt-get update && sudo apt-get install -y lftp
